@@ -14,10 +14,11 @@ Read `README.md`, `docs/design.md`, and `docs/implementation-notes.md` before ch
 ## Display Rules
 
 - Default to showing remaining quota; the plugin options can switch the display to used quota.
-- Expose three Codex display items:
+- Codex 提供四个可独立启用的显示项：
   - `CX 5h:` for the Codex 5-hour primary window.
   - `CX 7d:` for the Codex 7-day secondary window.
   - `CX 1mo:` for the monthly workspace spend-control window used by company accounts.
+  - `CX cr:` 显示顶层 `credits.balance` 的剩余 credit 点数；向下取整，悬浮提示保留两位小数，不受百分比或重置选项影响，不提供资源占用图。
 - Expose three Claude display items: `CL 5h:`, `CL 7d:`, and `CL 1mo:`.
 - Default to reset countdowns in the value, for example `CX 5h: 69% 42m` and `CX 7d: 89% 6d 1h`; the plugin options can switch this to local reset time.
 - Put the visible space after the colon at the start of the value text, not at the edge of the label. TrafficMonitor trims ordinary whitespace at plugin-label edges.

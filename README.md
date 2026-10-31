@@ -12,7 +12,7 @@ TrafficMonitor project.
 
 | Plugin DLL | Shows | Setup |
 | --- | --- | --- |
-| `TrafficMonitorCodexQuota.dll` | `CX 5h:`, `CX 7d:`, and company-account `CX 1mo:` Codex quota windows | Sign in with the Codex CLI first. |
+| `TrafficMonitorCodexQuota.dll` | `CX 5h:`、`CX 7d:`、公司账户的 `CX 1mo:` 额度窗口，以及 `CX cr:` 剩余 credit 点数 | Sign in with the Codex CLI first. |
 | `TrafficMonitorClaudeQuota.dll` | `CL 5h:`, `CL 7d:`, and Enterprise `CL 1mo:` Claude quota windows | Open the plugin options; if needed, the plugin starts `claude auth login` before showing settings. |
 | `TrafficMonitorGitHubCopilotQuota.dll` | `GC:` GitHub Copilot quota | Open the plugin options and choose `Sign in with GitHub`. |
 
@@ -29,6 +29,7 @@ Example taskbar text:
 CX 5h: 69% 42m
 CX 7d: 89% 6d 1h
 CX 1mo: 97% 2w 4d
+CX cr: 59438
 CL 1mo: 92% 2w 4d
 GC: 82% 1.2kcr 12d
 ```
@@ -73,6 +74,7 @@ After restarting TrafficMonitor:
    - `CodexQuota5h`
    - `CodexQuotaWeek`
    - `CodexQuotaMonth`
+   - `CodexQuotaCredits`
    - `ClaudeQuota5h`
    - `ClaudeQuotaWeek`
    - `ClaudeQuotaMonth`
@@ -89,6 +91,10 @@ Business and Enterprise workspaces can instead provide a monthly spend-control
 window, which is shown by `CodexQuotaMonth` as `CX 1mo:`.
 When `HTTPS_PROXY` or `HTTP_PROXY` is set, the plugin uses that proxy for the
 quota request; otherwise it uses the Windows system proxy configuration.
+
+`CodexQuotaCredits` 是现有 Codex DLL 内可单独启用的显示项，共用用量请求与 5 分钟刷新。
+`CX cr:` 始终表示剩余 credit 点数：任务栏向下取整，悬浮提示保留两位小数。
+未知余额显示 `N/A`，明确的零余额显示 `0`，无限额显示 `UNL`；此项不显示进度条或重置时间。
 
 For Claude quota, install Claude Code and authenticate with `claude auth login`.
 The plugin reads the `claudeAiOauth` credentials from

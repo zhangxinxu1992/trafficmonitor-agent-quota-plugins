@@ -313,6 +313,13 @@ void VerifySampleTextForConfig(
         Check(five_hour != nullptr, "sample smoke case 5h item should exist");
         Check(weekly != nullptr, "sample smoke case weekly item should exist");
         Check(monthly != nullptr, "sample smoke case monthly item should exist");
+        IPluginItem* credits = plugin->GetItem(3);
+        Check(credits != nullptr, "sample smoke case credits item should exist");
+        if (credits != nullptr)
+        {
+            Check(std::wstring(credits->GetItemValueSampleText()) == L" 9999999",
+                "credits sample should reserve point-count width regardless of display config");
+        }
         if (five_hour != nullptr)
         {
             Check(std::wstring(five_hour->GetItemValueSampleText()) == expected_five_hour_sample,
@@ -369,7 +376,10 @@ int main()
         Check(five_hour != nullptr, "first item should exist");
         Check(weekly != nullptr, "second item should exist");
         Check(monthly != nullptr, "third item should exist");
-        Check(plugin->GetItem(3) == nullptr, "fourth item should not exist");
+        IPluginItem* credits = plugin->GetItem(3);
+        Check(credits != nullptr, "fourth item should expose credits");
+        Check(plugin->GetItem(4) == nullptr, "fifth item should not exist");
+        Check(plugin->GetItem(-1) == nullptr, "negative item index should not exist");
 
         if (five_hour != nullptr)
         {
@@ -402,7 +412,18 @@ int main()
             Check(monthly->GetResourceUsageGraphValue() == 0.0f, "monthly graph value should be empty before first refresh");
         }
 
-        if (RunLiveRefresh() && five_hour != nullptr && weekly != nullptr && monthly != nullptr)
+        if (credits != nullptr)
+        {
+            Check(std::wstring(credits->GetItemId()) == L"CodexQuotaCredits", "credits item id should match");
+            Check(std::wstring(credits->GetItemName()) == L"TrafficMonitor Codex Credits", "credits item name should match");
+            Check(std::wstring(credits->GetItemLableText()) == L"CX cr:", "credits label should use the CX prefix");
+            Check(std::wstring(credits->GetItemValueSampleText()) == L" 9999999", "credits sample should reserve integer balance width");
+            Check(std::wstring(credits->GetItemValueText()) == L" ...", "credits should start with a spaced loading value");
+            Check(credits->IsDrawResourceUsageGraph() == 0, "credits should not invent a quota percentage graph");
+            Check(credits->GetResourceUsageGraphValue() == 0.0f, "credits graph value should be empty");
+        }
+
+        if (RunLiveRefresh() && five_hour != nullptr && weekly != nullptr && monthly != nullptr && credits != nullptr)
         {
             plugin->DataRequired();
             std::wstring five_hour_value;
@@ -419,7 +440,8 @@ int main()
                     || Contains(monthly_value, L"%")
                     || Contains(five_hour_value, L"ERR")
                     || Contains(weekly_value, L"ERR")
-                    || Contains(monthly_value, L"ERR"))
+                    || Contains(monthly_value, L"ERR")
+                    || std::wstring(credits->GetItemValueText()) != L" ...")
                 {
                     break;
                 }
@@ -436,11 +458,18 @@ int main()
                     Check(!ContainsResetIndicator(value), "live Codex plugin value should omit hidden reset info");
                 }
             }
-            if (!found_percent)
+            const std::wstring credit_value = credits->GetItemValueText();
+            const bool numeric_credits = credit_value.size() > 1 && credit_value[0] == L' '
+                && credit_value.find_first_not_of(L"0123456789", 1) == std::wstring::npos;
+            const bool available_credits = numeric_credits || credit_value == L" UNL";
+            Check(available_credits || credit_value == L" N/A", "live credits should be a point count, unlimited, or unavailable");
+            Check(Contains(plugin->GetTooltipInfo(), L"Credits:"), "live tooltip should include credit details");
+            std::wcout << L"LIVE CODEX CREDIT ITEM:" << credit_value << L'\n';
+            if (!found_percent && !available_credits)
             {
                 std::wcerr << L"LIVE CODEX TOOLTIP: " << plugin->GetTooltipInfo() << L'\n';
             }
-            Check(found_percent, "live Codex plugin should expose at least one available quota window");
+            Check(found_percent || available_credits, "live Codex plugin should expose at least one quota window or credit balance");
         }
     }
 

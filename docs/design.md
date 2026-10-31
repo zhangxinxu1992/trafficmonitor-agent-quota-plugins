@@ -4,11 +4,12 @@
 
 Build a x64 TrafficMonitor plugin DLL that shows the user's Codex quota percentage in the taskbar and main TrafficMonitor display.
 
-The plugin exposes three display items:
+Codex 插件提供四个可单独启用的显示项：
 
 - `CX 5h:`: percentage of the Codex 5-hour primary rate window plus reset information.
 - `CX 7d:`: percentage of the Codex 7-day secondary rate window plus reset information.
 - `CX 1mo:`: percentage of the monthly workspace spend-control window returned for company accounts plus reset information.
+- `CX cr:`：账号剩余 credit 点数，与额度窗口共用请求和缓存，不需要单独的 DLL。
 
 The separate Claude plugin mirrors the same three-window shape with `CL 5h:`,
 `CL 7d:`, and `CL 1mo:`. Enterprise accounts that expose only a monthly spend
@@ -16,11 +17,9 @@ limit show `N/A` for the unavailable 5-hour and 7-day items.
 
 Values use compact text, for example `CX 5h: 76% 42m` or `CX 7d: 90% 6d 1h`. By default the percentage is remaining quota and the suffix is the countdown until that quota window resets. The user can switch the percentage to used quota, hide reset information, or show visible reset information as local reset time. The taskbar value text starts with a regular space so spacing remains visible after TrafficMonitor trims plugin-label edges. `GetItemValueSampleText()` follows the current display mode: countdown mode uses compact samples such as ` 100% 4h 59m` or ` 100% 6d 23h`, reset-time mode reserves enough width for values such as ` 100% 12-31 23:59`, and hidden reset mode reserves only ` 100%`.
 
-When TrafficMonitor's taskbar resource usage graph is enabled, all Codex
-items opt into the host graph API. The graph value always represents used
-quota: it returns `used_percent` regardless of whether the text is configured
-to show remaining or used quota. Before the first successful refresh, or when a
-window is not available, the graph value is `0.0`.
+启用 TrafficMonitor 的任务栏资源占用图时，三个 Codex 额度窗口提供已用比例
+`used_percent`，不受文字显示剩余或已用比例的选项影响。首次刷新前或窗口不可用时，
+图形值为 `0.0`。credit 余额缺少总额，不能推导百分比，因此不启用资源占用图。
 
 ## Data Source
 
@@ -60,6 +59,21 @@ the percentage from `used / limit`.
 `limit_window_seconds`。
 
 The first version intentionally ignores `additional_rate_limits`, including Spark-specific quota windows.
+
+### credit 余额
+
+同一响应的顶层 `credits.balance` 返回剩余点数，可以是字符串或 JSON 数值。
+只接受有限的非负数；`credits.unlimited: true` 表示无限额。缺少、`null` 或无效余额
+显示 `N/A`，不能通过 `has_credits` 推断出零余额，也不能使用月度分配额或
+`rate_limit_reset_credits`（限额重置次数）代替。解析时仅选择顶层 `credits`，
+忽略其他额度桶内的同名对象。
+
+`CodexQuotaCredits` 使用标签 `CX cr:`，值文本仍以空格开头。任务栏显示完整整数
+点数并向下取整，悬浮提示保留两位小数；无限额显示 `UNL`。余额始终表示剩余点数，
+不受 `quota_display`、`reset_display` 或 `show_reset_info` 影响。
+credit 显示项预留至少七位数字宽度，没有百分比或重置倒计时。
+只有 credit 而没有支持的额度窗口时，也接受为成功快照；无效 credit 不影响有效窗口。
+刷新失败时沿用已有的成功快照，并在悬浮提示显示错误。
 
 ## Claude Data Source
 
@@ -123,7 +137,7 @@ The display item value is:
 - `N/A` after a successful fetch when that account does not provide the matching window.
 - `ERR` when the most recent refresh failed and no valid value is available.
 
-The tooltip includes the plan, all three windows, reset information, last refresh status, and the last error message when present.
+悬浮提示包含方案、三个额度窗口及重置信息、剩余 credit 点数、最近刷新状态，以及存在时的错误信息。
 
 ## Error Handling
 

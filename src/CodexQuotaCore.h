@@ -19,12 +19,19 @@ struct RateWindow
     long long reset_at{};
 };
 
+struct CreditBalance
+{
+    bool unlimited{};
+    std::optional<double> balance;
+};
+
 struct UsageSnapshot
 {
     std::wstring plan_type;
     RateWindow primary;
     RateWindow secondary;
     RateWindow monthly;
+    CreditBalance credits;
 };
 
 enum class QuotaDisplayMode
@@ -59,6 +66,7 @@ std::wstring SerializeConfigJson(const PluginConfig& config);
 
 std::wstring FormatPercent(double used_percent);
 std::wstring FormatRemainingPercent(double used_percent);
+std::wstring FormatCreditBalance(const CreditBalance& credits, bool show_decimals = false);
 std::wstring FormatRemainingWindowText(double used_percent, long long reset_at, long long now);
 std::wstring FormatWindowText(double used_percent, long long reset_at, long long now, const DisplayOptions& options);
 float FormatResourceGraphValue(double used_percent, const DisplayOptions& options);

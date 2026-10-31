@@ -20,7 +20,8 @@ enum class WindowKind
 {
     FiveHour,
     Weekly,
-    Monthly
+    Monthly,
+    Credits
 };
 
 constexpr int kQuotaRemainingRadio = 2001;
@@ -620,6 +621,8 @@ std::wstring BuildCodexSampleText(WindowKind kind, const codexquota::DisplayOpti
     case WindowKind::Monthly:
         sample += L" 4w 3d";
         break;
+    case WindowKind::Credits:
+        break;
     }
     return sample;
 }
@@ -639,6 +642,8 @@ public:
             return L"TrafficMonitor Codex Week";
         case WindowKind::Monthly:
             return L"TrafficMonitor Codex Month";
+        case WindowKind::Credits:
+            return L"TrafficMonitor Codex Credits";
         }
         return L"TrafficMonitor Codex Quota";
     }
@@ -653,6 +658,8 @@ public:
             return L"CodexQuotaWeek";
         case WindowKind::Monthly:
             return L"CodexQuotaMonth";
+        case WindowKind::Credits:
+            return L"CodexQuotaCredits";
         }
         return L"CodexQuota";
     }
@@ -667,6 +674,8 @@ public:
             return L"CX 7d:";
         case WindowKind::Monthly:
             return L"CX 1mo:";
+        case WindowKind::Credits:
+            return L"CX cr:";
         }
         return L"CX:";
     }
@@ -677,7 +686,7 @@ public:
 
     int IsDrawResourceUsageGraph() const override
     {
-        return 1;
+        return m_kind == WindowKind::Credits ? 0 : 1;
     }
 
     float GetResourceUsageGraphValue() const override;
@@ -707,6 +716,8 @@ public:
             return &m_weekly_item;
         case 2:
             return &m_monthly_item;
+        case 3:
+            return &m_credits_item;
         default:
             return nullptr;
         }
@@ -743,7 +754,7 @@ public:
         case TMI_NAME:
             return L"TrafficMonitor Codex Quota";
         case TMI_DESCRIPTION:
-            return L"Displays remaining Codex 5-hour, weekly, and monthly quota percentage in TrafficMonitor.";
+            return L"Displays Codex quota windows and remaining credits in TrafficMonitor.";
         case TMI_AUTHOR:
             return L"zhangxinxu";
         case TMI_COPYRIGHT:
@@ -796,6 +807,10 @@ public:
     std::wstring ValueText(WindowKind kind) const
     {
         std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_has_usage && kind == WindowKind::Credits)
+        {
+            return L" " + codexquota::FormatCreditBalance(m_usage.credits);
+        }
         const auto* window = SelectWindow(kind);
         if (m_has_usage && window != nullptr && window->present)
         {
@@ -817,6 +832,11 @@ public:
     std::wstring SampleText(WindowKind kind) const
     {
         std::lock_guard<std::mutex> lock(m_mutex);
+        if (kind == WindowKind::Credits)
+        {
+            const auto length = codexquota::FormatCreditBalance(m_usage.credits).size();
+            return L" " + std::wstring((std::max)(size_t{7}, length), L'9');
+        }
         return BuildCodexSampleText(kind, m_config.display);
     }
 
@@ -835,7 +855,8 @@ private:
     CodexQuotaPlugin()
         : m_five_hour_item(WindowKind::FiveHour),
           m_weekly_item(WindowKind::Weekly),
-          m_monthly_item(WindowKind::Monthly)
+          m_monthly_item(WindowKind::Monthly),
+          m_credits_item(WindowKind::Credits)
     {
         std::wstring error;
         if (const auto config = LoadCodexConfig(error))
@@ -867,6 +888,8 @@ private:
             return &m_usage.secondary;
         case WindowKind::Monthly:
             return &m_usage.monthly;
+        case WindowKind::Credits:
+            return nullptr;
         }
         return nullptr;
     }
@@ -931,6 +954,11 @@ private:
             tooltip += WindowLineLocked(L"Week", m_usage.secondary);
             tooltip += L"\n";
             tooltip += WindowLineLocked(L"Month", m_usage.monthly);
+            tooltip += L"\nCredits: " + codexquota::FormatCreditBalance(m_usage.credits, true);
+            if (m_usage.credits.balance.has_value() && !m_usage.credits.unlimited)
+            {
+                tooltip += L" remaining";
+            }
         }
         else if (m_refreshing)
         {
@@ -957,6 +985,7 @@ private:
     CodexQuotaItem m_five_hour_item;
     CodexQuotaItem m_weekly_item;
     CodexQuotaItem m_monthly_item;
+    CodexQuotaItem m_credits_item;
 
     mutable std::mutex m_mutex;
     codexquota::UsageSnapshot m_usage;

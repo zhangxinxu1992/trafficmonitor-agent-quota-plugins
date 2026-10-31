@@ -298,6 +298,70 @@ void TestDerivesBusinessMonthlyPercent()
         "business monthly percent should derive from used and limit");
 }
 
+void TestParsesCreditBalances()
+{
+    std::wstring error;
+    const auto usage = codexquota::ParseUsageJson(
+        R"({"rate_limit": null, "credits": {"has_credits": true, "unlimited": false, "balance": "59438.3493695000"}})", error);
+    Check(usage.has_value(), "credits alone should be a usable snapshot without quota windows");
+    if (usage)
+    {
+        Check(!usage->primary.present && !usage->secondary.present && !usage->monthly.present,
+            "credits should not invent a quota window");
+        Check(codexquota::FormatCreditBalance(usage->credits) == L"59438",
+            "taskbar credits should show the full integer balance");
+        Check(codexquota::FormatCreditBalance(usage->credits, true) == L"59438.35",
+            "tooltip credits should keep two decimals");
+    }
+    Check(error.empty(), "valid credits should not set an error");
+
+    const auto zero = codexquota::ParseUsageJson(
+        R"({"credits": {"has_credits": false, "balance": 0}})", error);
+    Check(zero && codexquota::FormatCreditBalance(zero->credits) == L"0",
+        "a numeric zero balance should be available even with has_credits false");
+    const auto fractional = codexquota::ParseUsageJson(R"({"credits": {"balance": 0.99}})", error);
+    Check(fractional && codexquota::FormatCreditBalance(fractional->credits) == L"0",
+        "taskbar credits should floor rather than overstate a fractional balance");
+
+    const auto unlimited = codexquota::ParseUsageJson(
+        R"({"credits": {"unlimited": true, "balance": null}})", error);
+    Check(unlimited && codexquota::FormatCreditBalance(unlimited->credits) == L"UNL",
+        "unlimited credits should not require a numeric balance");
+}
+
+void TestUnavailableCreditsPreserveQuotaWindows()
+{
+    for (const auto* credits : {
+        "null", "{}", R"({"balance": null})", R"({"balance": -1})",
+        R"({"balance": "NaN"})", R"({"balance": "inf"})", R"({"balance": "1e999"})",
+        R"({"balance": "59438oops"})", R"({"has_credits": true})"})
+    {
+        std::wstring error;
+        const auto usage = codexquota::ParseUsageJson(
+            std::string(R"({"rate_limit": {"primary_window": {"used_percent": 25}}, "credits": )") + credits + "}", error);
+        Check(usage && usage->primary.present, "unavailable or invalid credits should preserve valid quota windows");
+        Check(usage && codexquota::FormatCreditBalance(usage->credits) == L"N/A",
+            "unavailable or invalid credits should not be shown as zero");
+        Check(error.empty(), "unavailable credits should not make a valid quota refresh fail");
+    }
+}
+
+void TestSelectsOnlyTopLevelCredits()
+{
+    std::wstring error;
+    const auto usage = codexquota::ParseUsageJson(
+        R"({
+            "additional_rate_limits": [{"credits": {"balance": "999"}}],
+            "rate_limit_reset_credits": {"credits": [{"id": "earned-reset"}]},
+            "credits": {"balance": "59438"}
+        })", error);
+    Check(usage && codexquota::FormatCreditBalance(usage->credits) == L"59438",
+        "nested credits and reset credits should not shadow the account balance");
+    const auto nested_only = codexquota::ParseUsageJson(
+        R"({"additional_rate_limits": [{"credits": {"balance": "999"}}]})", error);
+    Check(!nested_only, "nested credits should not be mistaken for an account balance");
+}
+
 void TestFormatsUsedPercent()
 {
     Check(codexquota::FormatPercent(24.4) == L"24%", "percent should round down below .5");
@@ -423,8 +487,10 @@ void TestLiveFetchWhenRequested()
         std::wcerr << L"LIVE ERROR: " << result.error << L" status=" << result.http_status << L'\n';
     }
     Check(result.success, "live Codex usage fetch should succeed when requested");
-    Check(result.usage.primary.present || result.usage.secondary.present || result.usage.monthly.present,
-        "live Codex usage should include a supported rate or monthly window");
+    Check(result.usage.primary.present || result.usage.secondary.present || result.usage.monthly.present
+        || result.usage.credits.unlimited || result.usage.credits.balance.has_value(),
+        "live Codex usage should include a supported quota window or credit balance");
+    std::wcout << L"LIVE CODEX CREDITS: " << codexquota::FormatCreditBalance(result.usage.credits, true) << L'\n';
     if (result.usage.primary.present && result.usage.primary.limit_window_seconds > 0)
     {
         Check(result.usage.primary.limit_window_seconds == 18000,
@@ -455,6 +521,9 @@ int main()
     TestDoesNotMislabelUnknownPositiveRateWindowDuration();
     TestParsesBusinessMonthlySpendControl();
     TestDerivesBusinessMonthlyPercent();
+    TestParsesCreditBalances();
+    TestUnavailableCreditsPreserveQuotaWindows();
+    TestSelectsOnlyTopLevelCredits();
     TestFormatsUsedPercent();
     TestFormatsRemainingPercent();
     TestFormatsRemainingWindowText();

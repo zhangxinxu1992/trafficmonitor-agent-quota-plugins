@@ -6,6 +6,7 @@
 #include <cwchar>
 #include <ctime>
 #include <iomanip>
+#include <locale>
 #include <sstream>
 
 namespace
@@ -196,10 +197,50 @@ std::optional<std::string> FindJsonStringValue(const std::string& json, const st
     return std::nullopt;
 }
 
-std::optional<std::string> FindJsonObject(const std::string& json, const std::string& key)
+size_t FindTopLevelJsonKey(const std::string& json, const std::string& key)
+{
+    int depth = 0;
+    for (size_t index = 0; index < json.size(); ++index)
+    {
+        const auto ch = json[index];
+        if (ch == '"')
+        {
+            const auto start = index++;
+            while (index < json.size() && json[index] != '"')
+            {
+                if (json[index] == '\\')
+                {
+                    ++index;
+                }
+                ++index;
+            }
+            if (index >= json.size())
+            {
+                return std::string::npos;
+            }
+            const auto next = json.find_first_not_of(" \t\r\n", index + 1);
+            if (depth == 1 && json.compare(start, index - start + 1, "\"" + key + "\"") == 0
+                && next != std::string::npos && json[next] == ':')
+            {
+                return start;
+            }
+        }
+        else if (ch == '{' || ch == '[')
+        {
+            ++depth;
+        }
+        else if (ch == '}' || ch == ']')
+        {
+            --depth;
+        }
+    }
+    return std::string::npos;
+}
+
+std::optional<std::string> FindJsonObject(const std::string& json, const std::string& key, bool top_level_only = false)
 {
     const std::string quoted_key = "\"" + key + "\"";
-    const auto key_pos = json.find(quoted_key);
+    const auto key_pos = top_level_only ? FindTopLevelJsonKey(json, key) : json.find(quoted_key);
     if (key_pos == std::string::npos)
     {
         return std::nullopt;
@@ -336,6 +377,23 @@ std::optional<long long> FindJsonInt64(const std::string& json, const std::strin
     {
         return std::nullopt;
     }
+}
+
+codexquota::CreditBalance ParseCreditBalance(const std::string& object_json)
+{
+    codexquota::CreditBalance credits;
+    credits.unlimited = FindJsonBool(ToWide(object_json), L"unlimited").value_or(false);
+    if (const auto text = FindJsonScalarText(object_json, "balance"))
+    {
+        std::istringstream stream(*text);
+        stream.imbue(std::locale::classic());
+        double balance = 0.0;
+        if ((stream >> balance) && stream.eof() && std::isfinite(balance) && balance >= 0.0)
+        {
+            credits.balance = balance;
+        }
+    }
+    return credits;
 }
 
 std::optional<codexquota::RateWindow> ParseRateWindow(const std::string& object_json, bool required, std::wstring& error)
@@ -535,6 +593,10 @@ std::optional<UsageSnapshot> ParseUsageJson(const std::string& json, std::wstrin
     error.clear();
 
     UsageSnapshot snapshot;
+    if (const auto credits = FindJsonObject(json, "credits", true))
+    {
+        snapshot.credits = ParseCreditBalance(*credits);
+    }
     if (const auto plan = FindJsonStringValue(json, "plan_type"))
     {
         snapshot.plan_type = ToWide(*plan);
@@ -589,9 +651,10 @@ std::optional<UsageSnapshot> ParseUsageJson(const std::string& json, std::wstrin
         }
     }
 
-    if (!snapshot.primary.present && !snapshot.secondary.present && !snapshot.monthly.present)
+    if (!snapshot.primary.present && !snapshot.secondary.present && !snapshot.monthly.present
+        && !snapshot.credits.unlimited && !snapshot.credits.balance.has_value())
     {
-        error = L"Codex usage response does not contain a supported quota window.";
+        error = L"Codex usage response does not contain a supported quota window or credit balance.";
         return std::nullopt;
     }
 
@@ -709,6 +772,23 @@ std::wstring FormatRemainingPercent(double used_percent)
         remaining_percent = 0.0;
     }
     return FormatPercent(remaining_percent);
+}
+
+std::wstring FormatCreditBalance(const CreditBalance& credits, bool show_decimals)
+{
+    if (credits.unlimited)
+    {
+        return L"UNL";
+    }
+    if (!credits.balance.has_value() || !std::isfinite(*credits.balance) || *credits.balance < 0.0)
+    {
+        return L"N/A";
+    }
+    std::wostringstream stream;
+    stream.imbue(std::locale::classic());
+    stream << std::fixed << std::setprecision(show_decimals ? 2 : 0)
+        << (show_decimals ? *credits.balance : std::floor(*credits.balance));
+    return stream.str();
 }
 
 std::wstring FormatRemainingWindowText(double used_percent, long long reset_at, long long now)

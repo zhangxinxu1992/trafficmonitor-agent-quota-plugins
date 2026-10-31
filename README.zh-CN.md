@@ -10,7 +10,7 @@
 
 | 插件 DLL | 显示内容 | 准备工作 |
 | --- | --- | --- |
-| `TrafficMonitorCodexQuota.dll` | `CX 5h:`、`CX 7d:`，以及公司账户的 `CX 1mo:` Codex 额度窗口 | 先使用 Codex CLI 完成登录。 |
+| `TrafficMonitorCodexQuota.dll` | `CX 5h:`、`CX 7d:`、公司账户的 `CX 1mo:` 额度窗口，以及 `CX cr:` 剩余 credit 点数 | 先使用 Codex CLI 完成登录。 |
 | `TrafficMonitorClaudeQuota.dll` | `CL 5h:`、`CL 7d:`，以及 Enterprise 账户的 `CL 1mo:` Claude 额度窗口 | 打开插件选项；如未登录，插件会先启动 `claude auth login`，成功后再显示设置。 |
 | `TrafficMonitorGitHubCopilotQuota.dll` | `GC:` GitHub Copilot 额度 | 打开插件选项，点击 `Sign in with GitHub` 登录。 |
 
@@ -22,6 +22,7 @@
 CX 5h: 69% 42m
 CX 7d: 89% 6d 1h
 CX 1mo: 97% 2w 4d
+CX cr: 59438
 CL 1mo: 92% 2w 4d
 GC: 82% 1.2kcr 12d
 ```
@@ -57,6 +58,7 @@ TrafficMonitor 官方插件文档也采用同样的安装方式：使用与 Traf
    - `CodexQuota5h`
    - `CodexQuotaWeek`
    - `CodexQuotaMonth`
+   - `CodexQuotaCredits`
    - `ClaudeQuota5h`
    - `ClaudeQuotaWeek`
    - `ClaudeQuotaMonth`
@@ -69,6 +71,12 @@ TrafficMonitor 官方插件文档也采用同样的安装方式：使用与 Traf
 Codex 额度插件要求同一个 Windows 用户账户下已经完成 Codex 登录。插件会读取本机 Codex 认证文件，并在后台刷新额度。个人方案通常提供 5 小时和 7 天窗口；Business 和 Enterprise 工作区可能改为提供月度支出控制窗口，此时由 `CodexQuotaMonth` 以 `CX 1mo:` 显示。
 
 如果设置了 `HTTPS_PROXY` 或 `HTTP_PROXY`，插件会通过该代理请求额度；否则使用 Windows 系统代理配置。
+
+`CodexQuotaCredits` 是现有 Codex DLL 内可单独启用的显示项，读取同一次用量响应中的
+`credits.balance`，每 5 分钟随额度刷新，无需额外登录。任务栏向下取整显示剩余点数，
+悬浮提示保留两位小数；即使选项切换为已用额度，credit 仍表示剩余点数。
+接口未提供有效余额时显示 `N/A`，明确返回零时显示 `0`，无限额时显示 `UNL`。
+credit 没有可用总额或重置时间，因此不显示百分比进度条和重置倒计时。
 
 Claude 额度插件要求安装 Claude Code，并通过 `claude auth login` 完成登录。插件从 `~/.claude/.credentials.json` 的 `claudeAiOauth` 对象读取凭据，并调用 Claude Code OAuth usage endpoint；该响应包含 5 小时、7 天以及 Enterprise `extra_usage` 月度 spend limit 数据。access token 即将过期时，插件会使用 Claude Code 保存的 refresh token，并以原子方式只更新 `claudeAiOauth` 凭据。API 限流时会遵守服务端的 `Retry-After`，不会固定每分钟重试。未登录时打开插件选项，插件会询问是否在新控制台中启动 `claude auth login`，只有登录成功后才进入显示设置。
 

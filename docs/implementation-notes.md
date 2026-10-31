@@ -40,6 +40,14 @@ Fields used:
 - `spend_control.individual_limit.limit`
 - `spend_control.individual_limit.used`
 - `spend_control.individual_limit.reset_at`
+- `credits.balance`：顶层剩余 credit 点数，接受数值或数字字符串。
+- `credits.unlimited`：无限额状态。
+
+`CodexQuotaCredits` 是 Codex DLL 的第 4 个显示项，标签 `CX cr:`，沿用同一次
+`wham/usage` 请求和后台刷新。任务栏向下取整显示完整点数，悬浮提示保留两位小数，
+不受百分比和重置选项影响，也不提供资源占用图。未知余额显示 `N/A`，明确的零显示
+`0`，无限额显示 `UNL`。仅返回 credit 的响应也可成功；不能把嵌套额度桶或限额重置
+次数中的同名 `credits` 当作余额。此字段来自内部用量接口，其后续兼容性需随上游验证。
 
 5 小时和 7 天窗口按 `limit_window_seconds` 归一化：`18000` 秒进入 5 小时槽位，
 `604800` 秒进入 7 天槽位。不能把 JSON 字段位置当作稳定的窗口类型；服务端可能在
@@ -211,6 +219,7 @@ The taskbar items are:
 - `CodexQuota5h` with label `CX 5h:`
 - `CodexQuotaWeek` with label `CX 7d:`
 - `CodexQuotaMonth` with label `CX 1mo:`
+- `CodexQuotaCredits`，标签为 `CX cr:`。
 - `ClaudeQuota5h` with label `CL 5h:`
 - `ClaudeQuotaWeek` with label `CL 7d:`
 - `ClaudeQuotaMonth` with label `CL 1mo:`
@@ -308,6 +317,7 @@ Expected cached labels:
 CodexQuota5h = CX 5h:
 CodexQuotaWeek = CX 7d:
 CodexQuotaMonth = CX 1mo:
+CodexQuotaCredits = CX cr:
 ClaudeQuota5h = CL 5h:
 ClaudeQuotaWeek = CL 7d:
 ClaudeQuotaMonth = CL 1mo:
