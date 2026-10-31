@@ -1,11 +1,24 @@
 # Changelog
 
-## 未发布
+## v1.10
 
 ### 新增
 
 - Codex DLL 新增 `CodexQuotaCredits` 显示项，以 `CX cr:` 展示账号剩余 credit 点数，共用现有用量请求和刷新机制。
 - 任务栏显示向下取整的完整点数，悬浮提示保留两位小数；支持零余额、未知余额和无限额状态。
+
+### 使用
+
+- 更新 `TrafficMonitorCodexQuota.dll` 并重启 TrafficMonitor 后，在任务栏显示设置中勾选 `CodexQuotaCredits`。
+- credit 始终表示剩余点数，不受已用百分比和重置选项影响；余额没有可用总额或重置时间，因此不显示资源占用图和重置倒计时。
+
+### 验证
+
+- 新增数字字符串、小数、零余额、无限额、无效余额和嵌套同名字段的解析回归测试，以及插件显示项和示例宽度的冒烟测试。
+- 通过三款插件的 Release x64 构建、单元测试和插件冒烟测试，以及 Codex credit 余额的本机实时验证。
+- 本机缺少 Claude 登录凭据，未完成 Claude 实时验证。
+
+**完整变更记录**：https://github.com/zhangxinxu1992/trafficmonitor-agent-quota-plugins/compare/v1.9...v1.10
 
 ## v1.9
 
