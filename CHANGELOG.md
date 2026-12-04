@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased
+## v1.11
 
-- 新增 `TrafficMonitorAntigravityQuota.dll`，以 `AGY 5h:` 和 `AGY 7d:` 显示 Gemini 剩余额度和重置时间。每 5 分钟自动刷新，优先查询桌面本地服务，读不到时回退到 Antigravity CLI。
+### 新增
+
+- Windows x64 发布包新增 `TrafficMonitorAntigravityQuota.dll`。任务栏可分别启用 `AGY 5h:` 和 `AGY 7d:`，查看 Antigravity 的 Gemini 剩余额度和重置倒计时。
+- 启动后自动查询，此后每 5 分钟刷新。优先读取兼容的 Antigravity 桌面服务，读不到 Gemini 额度时，使用已登录的官方 Antigravity CLI 查询。悬浮提示显示数据来源和上次成功更新时间。
+
+### 使用
+
+- 把 DLL 复制到 TrafficMonitor 的 `plugins` 目录，重启 TrafficMonitor，再在任务栏显示设置中启用 Antigravity 的两个显示项。
+- 如需 CLI 回退，将 Antigravity CLI 安装到默认位置并登录 Google 账号。TrafficMonitor 以管理员身份运行时，插件也能使用同一用户的普通桌面会话启动 `agy`。[CLI 安装文档](https://antigravity.google/docs/getting-started)
+
+[完整变更记录](https://github.com/zhangxinxu1992/trafficmonitor-agent-quota-plugins/compare/v1.10...v1.11)
 
 ## v1.10
 
