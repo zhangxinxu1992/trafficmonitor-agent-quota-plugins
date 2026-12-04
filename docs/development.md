@@ -58,6 +58,14 @@ $env:TRAFFICMONITOR_ANTIGRAVITY_QUOTA_RUN_LIVE_TEST = '1'
 .\build\x64\Release\AntigravityPluginSmokeTests.exe
 ```
 
+Run the five-minute timer test with the simulated CLI:
+
+```powershell
+Remove-Item Env:TRAFFICMONITOR_ANTIGRAVITY_QUOTA_RUN_LIVE_TEST -ErrorAction SilentlyContinue
+$env:TRAFFICMONITOR_ANTIGRAVITY_QUOTA_TEST_INTERVAL = '1'
+.\build\x64\Release\AntigravityPluginSmokeTests.exe
+```
+
 ## Local Install for Testing
 
 TrafficMonitor locks installed plugin DLLs while it is running. Stop

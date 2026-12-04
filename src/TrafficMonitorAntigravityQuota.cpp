@@ -4,6 +4,7 @@
 #include "PluginVersion.h"
 
 #include <Windows.h>
+#include <chrono>
 #include <ctime>
 #include <exception>
 #include <mutex>
@@ -15,7 +16,6 @@ constexpr unsigned int show_used = 1;
 constexpr unsigned int show_local_time = 2;
 constexpr unsigned int hide_reset = 4;
 constexpr wchar_t plugin_name[] = L"TrafficMonitor Antigravity Quota";
-constexpr wchar_t refresh_label[] = L"Refresh Gemini quota";
 int module_anchor;
 
 std::wstring ConfigDirectory()
@@ -96,9 +96,8 @@ INT_PTR CALLBACK OptionsDialog(HWND window, UINT message, WPARAM wparam, LPARAM 
         EndDialog(window, options);
         return TRUE;
     }
-    case IDC_AGY_REFRESH:
     case IDCANCEL:
-        EndDialog(window, LOWORD(wparam) == IDC_AGY_REFRESH ? IDC_AGY_REFRESH : -1);
+        EndDialog(window, -1);
         return TRUE;
     default:
         return FALSE;
@@ -137,17 +136,16 @@ public:
         return index >= 0 && index < 2 ? &m_items[index] : nullptr;
     }
 
-    // Google recommends refreshing the live quota only on explicit user action.
-    void DataRequired() override {}
-
-    int GetCommandCount() override { return 1; }
-    const wchar_t* GetCommandName(int index) override { return index == 0 ? refresh_label : nullptr; }
-    void OnPluginCommand(int index, void*, void*) override
+    void DataRequired() override
     {
-        if (index == 0)
+        std::lock_guard<std::mutex> lock(m_mutex);
+        const auto now = std::chrono::steady_clock::now();
+        if (m_refreshing || now < m_next_refresh)
         {
-            Refresh();
+            return;
         }
+        m_next_refresh = now + std::chrono::minutes(5);
+        StartRefresh();
     }
 
     const wchar_t* GetInfo(PluginInfoIndex index) override
@@ -175,11 +173,6 @@ public:
         }
         const auto window = static_cast<HWND>(parent);
         const auto choice = DialogBoxParamW(module, MAKEINTRESOURCEW(IDD_AGY_OPTIONS), window, OptionsDialog, previous_options);
-        if (choice == IDC_AGY_REFRESH)
-        {
-            Refresh();
-            return OR_OPTION_UNCHANGED;
-        }
         if (choice < 0 || choice == previous_options)
         {
             return OR_OPTION_UNCHANGED;
@@ -204,6 +197,7 @@ public:
         {
             m_tooltip += L"\n5h: " + WindowText(0, now) + L"\n7d: " + WindowText(1, now);
             m_tooltip += L"\nUpdated " + codexquota::FormatResetTime(m_updated, now);
+            m_tooltip += m_source == antigravityquota::QuotaSource::Desktop ? L" via Antigravity desktop" : L" via agy CLI";
         }
         if (m_refreshing)
         {
@@ -213,10 +207,9 @@ public:
         {
             m_tooltip += L"\n" + m_error;
         }
-        else if (!m_updated || (m_windows[0].reset_at > 0 && m_windows[0].reset_at <= now)
-            || (m_windows[1].reset_at > 0 && m_windows[1].reset_at <= now))
+        else if (!m_updated)
         {
-            m_tooltip += L"\nChoose Refresh Gemini quota to update.";
+            m_tooltip += L"\nWaiting for first refresh.";
         }
         return m_tooltip.c_str();
     }
@@ -247,13 +240,8 @@ private:
         FreeLibraryAndExitThread(static_cast<HMODULE>(module), 0);
     }
 
-    void Refresh()
+    void StartRefresh()
     {
-        std::lock_guard<std::mutex> lock(m_mutex);
-        if (m_refreshing)
-        {
-            return;
-        }
         // Hold the DLL loaded until the refresh thread finishes.
         HMODULE module{};
         if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&module_anchor), &module))
@@ -273,19 +261,20 @@ private:
     void Fetch()
     {
         std::wstring error;
-        std::optional<antigravityquota::GeminiWindows> windows;
+        std::optional<antigravityquota::GeminiQuota> quota;
         try
         {
-            windows = antigravityquota::FetchGeminiWindows(error);
+            quota = antigravityquota::FetchGeminiQuota(error);
         }
         catch (const std::exception&)
         {
             error = L"Could not finish the quota query.";
         }
         std::lock_guard<std::mutex> lock(m_mutex);
-        if (windows)
+        if (quota)
         {
-            m_windows = *windows;
+            m_windows = quota->windows;
+            m_source = quota->source;
             m_updated = std::time(nullptr);
         }
         m_error = std::move(error);
@@ -306,8 +295,10 @@ private:
     AntigravityQuotaItem m_items[2]{AntigravityQuotaItem(0), AntigravityQuotaItem(1)};
     std::mutex m_mutex;
     antigravityquota::GeminiWindows m_windows{};
+    antigravityquota::QuotaSource m_source{antigravityquota::QuotaSource::Cli};
     unsigned int m_options{LoadDisplayOptions()};
     std::time_t m_updated{};
+    std::chrono::steady_clock::time_point m_next_refresh{};
     bool m_refreshing{};
     std::wstring m_error;
     std::wstring m_tooltip;

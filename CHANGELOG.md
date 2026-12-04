@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- 新增 `TrafficMonitorAntigravityQuota.dll`，手动刷新 Antigravity 的 Gemini 额度，以 `AGY 5h:` 和 `AGY 7d:` 显示剩余比例和重置时间。
+- 新增 `TrafficMonitorAntigravityQuota.dll`，以 `AGY 5h:` 和 `AGY 7d:` 显示 Gemini 剩余额度和重置时间。每 5 分钟自动刷新，优先查询桌面本地服务，读不到时回退到 Antigravity CLI。
 
 ## v1.10
 

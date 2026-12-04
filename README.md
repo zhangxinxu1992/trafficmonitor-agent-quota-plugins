@@ -15,7 +15,7 @@ TrafficMonitor project.
 | `TrafficMonitorCodexQuota.dll` | `CX 5h:`、`CX 7d:`、公司账户的 `CX 1mo:` 额度窗口，以及 `CX cr:` 剩余 credit 点数 | Sign in with the Codex CLI first. |
 | `TrafficMonitorClaudeQuota.dll` | `CL 5h:`, `CL 7d:`, and Enterprise `CL 1mo:` Claude quota windows | Open the plugin options; if needed, the plugin starts `claude auth login` before showing settings. |
 | `TrafficMonitorGitHubCopilotQuota.dll` | `GC:` GitHub Copilot quota | Open the plugin options and choose `Sign in with GitHub`. |
-| `TrafficMonitorAntigravityQuota.dll` | `AGY 5h:` and `AGY 7d:` for Antigravity's Gemini model group | Install the current Antigravity CLI in its default location and sign in with Google. |
+| `TrafficMonitorAntigravityQuota.dll` | `AGY 5h:` and `AGY 7d:` for Antigravity's Gemini model group | Open Antigravity. For CLI fallback, install the current Antigravity CLI in its default location and sign in with Google. |
 
 The default display uses remaining quota and a compact reset countdown. Plugin
 options can switch the percentage to used quota, hide reset information, or
@@ -122,11 +122,11 @@ For GitHub Copilot quota, open the TrafficMonitor plugin options dialog and use
 `Sign in with GitHub`. The plugin stores the OAuth token in Windows Credential
 Manager as a TrafficMonitor-scoped local credential.
 
-For Antigravity, install the current [Antigravity CLI](https://antigravity.google/docs/getting-started)
-and sign in with a Google account. Choose **Refresh Gemini quota** in the plugin options
-or the taskbar plugin command menu after starting TrafficMonitor and whenever you want
-fresh values. The plugin runs `agy usage --json` once per refresh and keeps the last
-successful result for the current session.
+The Antigravity plugin refreshes on the first TrafficMonitor update and every five minutes
+thereafter. It tries the local Antigravity desktop quota service first. When that service
+cannot supply Gemini quota, the plugin runs `agy usage --json` with the saved CLI sign-in.
+Install the current [Antigravity CLI](https://antigravity.google/docs/getting-started) in its
+default location to use the fallback. The tooltip shows the source and last successful update.
 
 Each plugin's options dialog controls whether to show remaining quota or used
 quota, whether reset information is shown at all, and whether visible reset

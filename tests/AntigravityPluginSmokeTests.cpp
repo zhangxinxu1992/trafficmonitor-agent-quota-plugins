@@ -1,4 +1,5 @@
 #include "PluginInterface.h"
+#include "../src/AntigravityQuota.h"
 
 #include <Windows.h>
 #include <cwchar>
@@ -8,6 +9,10 @@
 namespace
 {
 int failures{};
+constexpr char partial_report[] = R"({"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"buckets":[
+    {"id":"gemini-5h","remaining_fraction":0,"reset_time":null},
+    {"id":"gemini-weekly","remaining_fraction":1,"disabled":true}
+] }]}}})";
 
 void Check(bool condition, const char* message)
 {
@@ -31,14 +36,6 @@ int FakeUsage(int argc, wchar_t* argv[])
         std::cout << "this is not a JSON report";
         return 0;
     }
-    if (std::wcscmp(mode, L"partial") == 0)
-    {
-        std::cout << R"({"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"buckets":[
-            {"id":"gemini-5h","remaining_fraction":0,"reset_time":null},
-            {"id":"gemini-weekly","remaining_fraction":1,"disabled":true}
-        ]}]}}})";
-        return 0;
-    }
     std::cout << R"({"status":"SUCCESS","usage":{"total_tokens":0},"command":{"name":"usage","data":{"groups":[
         {"buckets":[{"id":"3p-weekly","remaining_fraction":0},{"id":"3p-5h","remaining_fraction":0}]},
         {"buckets":[{"id":"gemini-4-argon-5h","remaining_fraction":0}]},
@@ -48,10 +45,31 @@ int FakeUsage(int argc, wchar_t* argv[])
     return 0;
 }
 
-std::wstring Refresh(ITMPlugin& plugin, bool live)
+void TestQuotaReports()
 {
-    plugin.OnPluginCommand(0, nullptr, nullptr);
-    const auto deadline = GetTickCount64() + (live ? 65000 : 3000);
+    using antigravityquota::ParseGeminiWindows;
+    using antigravityquota::QuotaSource;
+    const auto desktop_json = R"({"response":{"groups":[{"buckets":[
+        {"bucketId":"3p-weekly","remainingFraction":0},
+        {"bucketId":"gemini-5h","remaining":{"case":"remainingFraction","value":0.25},"resetTime":"2099-09-03T01:02:03Z"},
+        {"bucketId":"gemini-weekly","remainingFraction":0.5,"resetTime":"2099-09-03T01:02:03.123Z"}
+    ]}]}})";
+    std::wstring error;
+    const auto desktop = ParseGeminiWindows(desktop_json, QuotaSource::Desktop, error);
+    Check(desktop && (*desktop)[0].used_percent == 75 && (*desktop)[1].used_percent == 50 && (*desktop)[1].reset_at > 0,
+        "desktop response returns only the two default Gemini windows");
+    const auto partial = ParseGeminiWindows(partial_report, QuotaSource::Cli, error);
+    Check(partial && (*partial)[0].present && (*partial)[0].used_percent == 100 && (*partial)[0].reset_at == 0
+        && !(*partial)[1].present, "zero quota is valid and a disabled quota is unavailable");
+    Check(!ParseGeminiWindows("this is not a JSON report", QuotaSource::Cli, error)
+        && error.find(L"unreadable quota report") != std::wstring::npos, "malformed CLI report is rejected");
+    Check(!ParseGeminiWindows(R"({"code":"unauthenticated"})", QuotaSource::Desktop, error),
+        "desktop authentication errors cannot stand in for a quota report");
+}
+
+std::wstring WaitForRefresh(ITMPlugin& plugin, bool live)
+{
+    const auto deadline = GetTickCount64() + (live ? 75000 : 3000);
     do
     {
         std::wstring tooltip = plugin.GetTooltipInfo();
@@ -61,7 +79,7 @@ std::wstring Refresh(ITMPlugin& plugin, bool live)
         }
         Sleep(20);
     } while (GetTickCount64() < deadline);
-    Check(false, "manual refresh did not finish");
+    Check(false, "automatic refresh did not finish");
     return plugin.GetTooltipInfo();
 }
 
@@ -78,33 +96,43 @@ void TestPlugin(ITMPlugin& plugin, bool live)
     Check(std::wstring(weekly->GetItemId()) == L"AntigravityQuotaWeek", "weekly item id");
     Check(std::wstring(five_hour->GetItemLableText()) == L"AGY 5h:", "five-hour label");
     Check(std::wstring(weekly->GetItemLableText()) == L"AGY 7d:", "weekly label");
-    Check(plugin.GetCommandCount() == 1 && plugin.GetCommandName(0), "manual refresh command");
+    Check(plugin.GetCommandCount() == 0, "no manual refresh command");
 
+    Check(std::wstring(five_hour->GetItemValueText()) == L" N/A", "quota before the first host callback");
     plugin.DataRequired();
-    Check(std::wstring(five_hour->GetItemValueText()) == L" N/A", "periodic host callback leaves quota pending");
-    const auto tooltip = Refresh(plugin, live);
+    const auto tooltip = WaitForRefresh(plugin, live);
     const std::wstring five_hour_value = five_hour->GetItemValueText();
     const std::wstring weekly_value = weekly->GetItemValueText();
     if (live)
     {
         Check(five_hour_value.find(L'%') != std::wstring::npos && weekly_value.find(L'%') != std::wstring::npos,
-            "official CLI returns both Gemini windows");
+            "live source returns both Gemini windows");
         std::wcout << tooltip << L'\n';
         return;
     }
-    Check(five_hour_value.rfind(L" 25% ", 0) == 0 && weekly_value.rfind(L" 63% ", 0) == 0,
+    Check(five_hour_value.rfind(L" 25% ", 0) == 0 && weekly_value.rfind(L" 63% ", 0) == 0
+        && tooltip.find(L"via agy CLI") != std::wstring::npos,
         "remaining percentages, countdowns and leading spaces");
     Check(five_hour->GetResourceUsageGraphValue() == 0.75f && weekly->GetResourceUsageGraphValue() == 0.37f,
         "graph shows used quota");
 
     SetEnvironmentVariableW(L"TRAFFICMONITOR_AGY_FIXTURE", L"fail");
-    Check(Refresh(plugin, false).find(L"unreadable quota report") != std::wstring::npos, "report parse failure is visible");
-    Check(std::wstring(five_hour->GetItemValueText()).rfind(L" 25% ", 0) == 0, "failed refresh keeps prior values");
-
-    SetEnvironmentVariableW(L"TRAFFICMONITOR_AGY_FIXTURE", L"partial");
-    Refresh(plugin, false);
-    Check(std::wstring(five_hour->GetItemValueText()) == L" 0%", "zero remains valid without a reset time");
-    Check(std::wstring(weekly->GetItemValueText()) == L" N/A", "disabled window is unavailable");
+    plugin.DataRequired();
+    Check(WaitForRefresh(plugin, false).find(L"unreadable quota report") == std::wstring::npos,
+        "host callbacks before the interval leave the snapshot untouched");
+    if (GetEnvironmentVariableW(L"TRAFFICMONITOR_ANTIGRAVITY_QUOTA_TEST_INTERVAL", nullptr, 0))
+    {
+        const auto deadline = GetTickCount64() + 305000;
+        bool attempted = false;
+        do
+        {
+            plugin.DataRequired();
+            Sleep(500);
+            attempted = std::wstring(plugin.GetTooltipInfo()).find(L"unreadable quota report") != std::wstring::npos;
+        } while (!attempted && GetTickCount64() < deadline);
+        Check(attempted && std::wstring(five_hour->GetItemValueText()).rfind(L" 25% ", 0) == 0,
+            "five-minute background retry surfaced the failure and retained prior values");
+    }
 }
 }
 
@@ -114,6 +142,7 @@ int wmain(int argc, wchar_t* argv[])
     {
         return FakeUsage(argc, argv);
     }
+    TestQuotaReports();
 
     wchar_t executable[MAX_PATH]{};
     GetModuleFileNameW(nullptr, executable, _countof(executable));

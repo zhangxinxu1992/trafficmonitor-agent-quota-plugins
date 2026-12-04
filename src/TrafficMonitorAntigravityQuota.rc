@@ -44,7 +44,6 @@ BEGIN
     AUTOCHECKBOX "Show used quota", IDC_AGY_USED, 12, 10, 206, 12
     AUTOCHECKBOX "Show reset information", IDC_AGY_SHOW_RESET, 12, 28, 206, 12
     AUTOCHECKBOX "Show local reset time", IDC_AGY_LOCAL_RESET, 24, 46, 195, 12
-    PUSHBUTTON "Refresh Gemini quota", IDC_AGY_REFRESH, 12, 72, 98, 17
     DEFPUSHBUTTON "OK", IDOK, 120, 72, 48, 17
     PUSHBUTTON "Cancel", IDCANCEL, 175, 72, 48, 17
 END

@@ -17,6 +17,7 @@ namespace
 {
 using winrt::Windows::Data::Json::JsonObject;
 using winrt::Windows::Data::Json::JsonValueType;
+using antigravityquota::QuotaSource;
 
 long long ParseResetTime(const winrt::hstring& timestamp)
 {
@@ -50,22 +51,64 @@ long long ParseResetTime(const winrt::hstring& timestamp)
     return static_cast<long long>((ticks.QuadPart - unix_epoch) / 10000000);
 }
 
-std::optional<antigravityquota::GeminiWindows> ParseUsage(const JsonObject& report)
+JsonObject GetQuotaPayload(const JsonObject& report, QuotaSource source)
 {
-    const auto command = report.GetNamedObject(L"command");
-    if (report.GetNamedString(L"status") != L"SUCCESS" || command.GetNamedString(L"name") != L"usage")
+    if (source == QuotaSource::Desktop)
+    {
+        if (const auto response = report.GetNamedObject(L"response", nullptr))
+        {
+            return response;
+        }
+        return report.GetNamedObject(L"summary", report);
+    }
+    const auto command = report.GetNamedObject(L"command", nullptr);
+    if (report.GetNamedString(L"status", L"") == L"SUCCESS" && command && command.GetNamedString(L"name", L"") == L"usage")
+    {
+        return command.GetNamedObject(L"data", nullptr);
+    }
+    return nullptr;
+}
+
+double RemainingFraction(const JsonObject& bucket, QuotaSource source)
+{
+    if (source == QuotaSource::Cli)
+    {
+        return bucket.GetNamedNumber(L"remaining_fraction", -1);
+    }
+    const auto direct = bucket.GetNamedNumber(L"remainingFraction", -1);
+    if (direct >= 0)
+    {
+        return direct;
+    }
+    if (const auto amount = bucket.GetNamedObject(L"remaining", nullptr))
+    {
+        if (amount.GetNamedString(L"case", L"") == L"remainingFraction")
+        {
+            return amount.GetNamedNumber(L"value", -1);
+        }
+        return amount.GetNamedNumber(L"remainingFraction", -1);
+    }
+    return -1;
+}
+
+std::optional<antigravityquota::GeminiWindows> ParseUsage(const JsonObject& payload, QuotaSource source)
+{
+    if (!payload)
     {
         return std::nullopt;
     }
-
     antigravityquota::GeminiWindows windows{};
-    const auto groups = command.GetNamedObject(L"data").GetNamedArray(L"groups");
+    const auto groups = payload.GetNamedArray(L"groups");
     for (const auto& group : groups)
     {
         for (const auto& entry : group.GetObject().GetNamedArray(L"buckets"))
         {
             const auto bucket = entry.GetObject();
-            const auto id = bucket.GetNamedString(L"id", L"");
+            auto id = bucket.GetNamedString(L"id", L"");
+            if (source == QuotaSource::Desktop)
+            {
+                id = bucket.GetNamedString(L"bucketId", id);
+            }
             if (id != L"gemini-5h" && id != L"gemini-weekly")
             {
                 continue;
@@ -73,11 +116,11 @@ std::optional<antigravityquota::GeminiWindows> ParseUsage(const JsonObject& repo
 
             try
             {
-                const auto remaining = bucket.GetNamedNumber(L"remaining_fraction", -1);
+                const auto remaining = RemainingFraction(bucket, source);
                 if (remaining >= 0 && remaining <= 1 && !bucket.GetNamedBoolean(L"disabled", false))
                 {
                     const size_t index = id == L"gemini-5h" ? 0 : 1;
-                    const auto reset = bucket.GetNamedValue(L"reset_time", nullptr);
+                    const auto reset = bucket.GetNamedValue(source == QuotaSource::Desktop ? L"resetTime" : L"reset_time", nullptr);
                     windows[index] = {true, (1 - remaining) * 100, index == 0 ? 18000 : 604800,
                         reset && reset.ValueType() == JsonValueType::String ? ParseResetTime(reset.GetString()) : 0};
                 }
@@ -93,6 +136,85 @@ std::optional<antigravityquota::GeminiWindows> ParseUsage(const JsonObject& repo
         return std::nullopt;
     }
     return windows;
+}
+
+std::vector<wchar_t> CliEnvironment()
+{
+    const std::unique_ptr<wchar_t, decltype(&FreeEnvironmentStringsW)> inherited(GetEnvironmentStringsW(), FreeEnvironmentStringsW);
+    if (!inherited)
+    {
+        return {};
+    }
+    constexpr std::wstring_view updater_key = L"AGY_CLI_DISABLE_AUTO_UPDATE=";
+    constexpr std::wstring_view browser_key = L"BROWSER=";
+    std::vector<std::wstring_view> entries{L"AGY_CLI_DISABLE_AUTO_UPDATE=true", L"BROWSER=false"};
+    for (const wchar_t* item = inherited.get(); *item;)
+    {
+        const std::wstring_view setting(item);
+        if (_wcsnicmp(item, updater_key.data(), updater_key.size()) != 0
+            && _wcsnicmp(item, browser_key.data(), browser_key.size()) != 0)
+        {
+            entries.push_back(setting);
+        }
+        item += setting.size() + 1;
+    }
+    std::sort(entries.begin(), entries.end(), [](const auto left, const auto right) {
+        return CompareStringOrdinal(left.data(), static_cast<int>(left.size()), right.data(), static_cast<int>(right.size()), TRUE) == CSTR_LESS_THAN;
+    });
+    std::vector<wchar_t> environment;
+    for (const auto entry : entries)
+    {
+        environment.insert(environment.end(), entry.begin(), entry.end());
+        environment.push_back(L'\0');
+    }
+    environment.push_back(L'\0');
+    return environment;
+}
+
+bool StartCli(const std::wstring& executable, const std::wstring& directory, STARTUPINFOEXW& startup, PROCESS_INFORMATION& process)
+{
+    HANDLE current_token{};
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT, &current_token))
+    {
+        return false;
+    }
+    const winrt::handle token{current_token};
+    TOKEN_ELEVATION elevation{};
+    DWORD length{};
+    if (!GetTokenInformation(token.get(), TokenElevation, &elevation, sizeof(elevation), &length))
+    {
+        return false;
+    }
+    auto environment = CliEnvironment();
+    if (environment.empty())
+    {
+        return false;
+    }
+    std::wstring command_line = L"\"" + executable + L"\" usage --json";
+    constexpr DWORD flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
+    if (!elevation.TokenIsElevated)
+    {
+        return CreateProcessW(executable.c_str(), command_line.data(), nullptr, nullptr, TRUE, flags, environment.data(),
+            directory.c_str(), &startup.StartupInfo, &process);
+    }
+
+    // TrafficMonitor can run elevated. The per-user CLI must run with ordinary user privileges.
+    HANDLE restricted_token{};
+    if (!CreateRestrictedToken(token.get(), LUA_TOKEN | DISABLE_MAX_PRIVILEGE, 0, nullptr, 0, nullptr, 0, nullptr, &restricted_token))
+    {
+        return false;
+    }
+    const winrt::handle restricted{restricted_token};
+    alignas(DWORD) BYTE sid[SECURITY_MAX_SID_SIZE];
+    DWORD sid_size = sizeof(sid);
+    TOKEN_MANDATORY_LABEL integrity{{sid, SE_GROUP_INTEGRITY}};
+    if (!CreateWellKnownSid(WinMediumLabelSid, nullptr, sid, &sid_size)
+        || !SetTokenInformation(restricted.get(), TokenIntegrityLevel, &integrity, sizeof(integrity) + sid_size))
+    {
+        return false;
+    }
+    return CreateProcessAsUserW(restricted.get(), executable.c_str(), command_line.data(), nullptr, nullptr, TRUE, flags,
+        environment.data(), directory.c_str(), &startup.StartupInfo, &process);
 }
 
 bool ReadUsageProcess(const std::wstring& executable, const std::wstring& directory, std::string& output, std::wstring& error)
@@ -144,11 +266,8 @@ bool ReadUsageProcess(const std::wstring& executable, const std::wstring& direct
         return false;
     }
 
-    std::wstring command_line = L"\"" + executable + L"\" usage --json";
     PROCESS_INFORMATION process_info{};
-    if (!CreateProcessW(executable.c_str(), command_line.data(), nullptr, nullptr, TRUE,
-        EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, directory.c_str(),
-        &startup.StartupInfo, &process_info))
+    if (!StartCli(executable, directory, startup, process_info))
     {
         return false;
     }
@@ -213,28 +332,9 @@ bool ReadUsageProcess(const std::wstring& executable, const std::wstring& direct
 }
 }
 
-std::optional<antigravityquota::GeminiWindows> antigravityquota::FetchGeminiWindows(std::wstring& error)
+std::optional<antigravityquota::GeminiWindows> antigravityquota::ParseGeminiWindows(
+    const std::string& json, QuotaSource source, std::wstring& error)
 {
-    wchar_t directory[32768]{};
-    const auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", directory, _countof(directory));
-    if (!length || length >= _countof(directory))
-    {
-        error = L"Windows local app data directory is unavailable.";
-        return std::nullopt;
-    }
-    const std::wstring executable = std::wstring(directory, length) + L"\\agy\\bin\\agy.exe";
-    if (GetFileAttributesW(executable.c_str()) == INVALID_FILE_ATTRIBUTES)
-    {
-        error = L"Install the current Antigravity CLI in its default location and sign in with Google.";
-        return std::nullopt;
-    }
-
-    error = L"Could not run the Antigravity CLI quota query.";
-    std::string output;
-    if (!ReadUsageProcess(executable, directory, output, error))
-    {
-        return std::nullopt;
-    }
     if (FAILED(RoInitialize(RO_INIT_MULTITHREADED)))
     {
         error = L"Could not initialize the Windows JSON parser.";
@@ -252,12 +352,12 @@ std::optional<antigravityquota::GeminiWindows> antigravityquota::FetchGeminiWind
     try
     {
         JsonObject report{nullptr};
-        if (!JsonObject::TryParse(winrt::to_hstring(output), report))
+        if (!JsonObject::TryParse(winrt::to_hstring(json), report))
         {
-            error = L"The Antigravity CLI returned an unreadable quota report.";
+            error = L"Antigravity returned an unreadable quota report.";
             return std::nullopt;
         }
-        if (auto windows = ParseUsage(report))
+        if (auto windows = ParseUsage(GetQuotaPayload(report, source), source))
         {
             error.clear();
             return windows;
@@ -266,7 +366,43 @@ std::optional<antigravityquota::GeminiWindows> antigravityquota::FetchGeminiWind
     }
     catch (const winrt::hresult_error&)
     {
-        error = L"The Antigravity CLI returned an unreadable quota report.";
+        error = L"Antigravity returned an unreadable quota report.";
+    }
+    return std::nullopt;
+}
+
+std::optional<antigravityquota::GeminiQuota> antigravityquota::FetchGeminiQuota(std::wstring& error)
+{
+    wchar_t directory[32768]{};
+    const auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", directory, _countof(directory));
+    if (!length || length >= _countof(directory))
+    {
+        error = L"Windows local app data directory is unavailable.";
+        return std::nullopt;
+    }
+    const std::wstring local_app_data(directory, length);
+    if (const auto desktop = ReadDesktopQuotaJson(local_app_data))
+    {
+        if (const auto windows = ParseGeminiWindows(*desktop, QuotaSource::Desktop, error))
+        {
+            return GeminiQuota{*windows, QuotaSource::Desktop};
+        }
+    }
+
+    const auto executable = local_app_data + L"\\agy\\bin\\agy.exe";
+    if (GetFileAttributesW(executable.c_str()) == INVALID_FILE_ATTRIBUTES)
+    {
+        error = L"Desktop quota unavailable. Install the current Antigravity CLI in its default location and sign in with Google.";
+        return std::nullopt;
+    }
+    error = L"Could not run the Antigravity CLI quota query.";
+    std::string output;
+    if (ReadUsageProcess(executable, local_app_data, output, error))
+    {
+        if (const auto windows = ParseGeminiWindows(output, QuotaSource::Cli, error))
+        {
+            return GeminiQuota{*windows, QuotaSource::Cli};
+        }
     }
     return std::nullopt;
 }

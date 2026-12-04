@@ -2,11 +2,15 @@
 
 ## Antigravity quota
 
-`TrafficMonitorAntigravityQuota.dll` queries the official CLI at `%LOCALAPPDATA%\agy\bin\agy.exe`
-with `usage --json` on the **Refresh Gemini quota** action. Google sign-in and quota requests
-are handled by the CLI. [Google's desktop-companion guidance](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602) recommends an explicit user action for live refreshes.
+`TrafficMonitorAntigravityQuota.dll` refreshes on the first host update and every five
+minutes thereafter. It tries the quota summary from the desktop language server's
+loopback HTTPS listener when the same-session desktop process provides compatible
+connection arguments. If the desktop result is unavailable, the plugin runs
+`%LOCALAPPDATA%\agy\bin\agy.exe usage --json`. The tooltip shows the last successful source.
+The local endpoint is internal, and Google recommends avoiding unattended CLI polling
+for personal accounts. [Google's desktop-companion guidance](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)
 
-The plugin reads the `gemini-5h` and `gemini-weekly` buckets from `command.data.groups[].buckets[]`.
+The plugin reads the `gemini-5h` and `gemini-weekly` buckets from the quota summary.
 A missing or disabled window displays `N/A`. The taskbar uses the returned remaining fraction and
 reset timestamp. Options are stored in `%APPDATA%\TrafficMonitorAntigravityQuota\config.ini`.
 
