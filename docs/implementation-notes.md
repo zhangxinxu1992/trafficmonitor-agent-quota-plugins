@@ -6,7 +6,9 @@
 minutes thereafter. It tries the quota summary from the desktop language server's
 loopback HTTPS listener when the same-session desktop process provides compatible
 connection arguments. If the desktop result is unavailable, the plugin runs
-`%LOCALAPPDATA%\agy\bin\agy.exe usage --json`. The tooltip shows the last successful source.
+`%LOCALAPPDATA%\agy\bin\agy.exe usage --json`. An elevated TrafficMonitor launches
+`agy` through the same user's ordinary Windows desktop session so the CLI can use its
+saved sign-in. The tooltip shows the last successful source.
 The local endpoint is internal, and Google recommends avoiding unattended CLI polling
 for personal accounts. [Google's desktop-companion guidance](https://github.com/google-antigravity/antigravity-cli/issues/2053#issuecomment-7276575602)
 

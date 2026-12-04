@@ -83,6 +83,24 @@ std::wstring WaitForRefresh(ITMPlugin& plugin, bool live)
     return plugin.GetTooltipInfo();
 }
 
+bool CanRunCliFixture()
+{
+    HANDLE token{};
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+    {
+        Check(false, "test process token is readable");
+        return false;
+    }
+    TOKEN_ELEVATION elevation{};
+    TOKEN_ELEVATION_TYPE type{};
+    DWORD size{};
+    const bool readable = GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size)
+        && GetTokenInformation(token, TokenElevationType, &type, sizeof(type), &size);
+    CloseHandle(token);
+    Check(readable, "test process elevation is readable");
+    return readable && (!elevation.TokenIsElevated || (type == TokenElevationTypeFull && GetShellWindow()));
+}
+
 void TestPlugin(ITMPlugin& plugin, bool live)
 {
     auto* five_hour = plugin.GetItem(0);
@@ -99,6 +117,11 @@ void TestPlugin(ITMPlugin& plugin, bool live)
     Check(plugin.GetCommandCount() == 0, "no manual refresh command");
 
     Check(std::wstring(five_hour->GetItemValueText()) == L" N/A", "quota before the first host callback");
+    if (!live && !CanRunCliFixture())
+    {
+        std::cout << "CLI process fixture requires an ordinary Windows desktop session. Parser and plugin items were tested.\n";
+        return;
+    }
     plugin.DataRequired();
     const auto tooltip = WaitForRefresh(plugin, live);
     const std::wstring five_hour_value = five_hour->GetItemValueText();
