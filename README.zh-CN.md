@@ -2,9 +2,9 @@
 
 [English](README.md) | 简体中文
 
-这是用于 TrafficMonitor 的 x64 插件，可以在 TrafficMonitor 任务栏窗口中显示 Codex、Claude 和 GitHub Copilot 的额度信息。
+这是用于 TrafficMonitor 的 x64 插件，可以在 TrafficMonitor 任务栏窗口中显示 Codex、Claude、GitHub Copilot 和 Antigravity 的 Gemini 额度。
 
-这是一个非官方项目，与 OpenAI、Anthropic、GitHub 或 TrafficMonitor 项目没有从属关系。
+这是一个非官方项目，与 OpenAI、Anthropic、GitHub、Google 或 TrafficMonitor 项目没有从属关系。
 
 ## 插件
 
@@ -13,6 +13,7 @@
 | `TrafficMonitorCodexQuota.dll` | `CX 5h:`、`CX 7d:`、公司账户的 `CX 1mo:` 额度窗口，以及 `CX cr:` 剩余 credit 点数 | 先使用 Codex CLI 完成登录。 |
 | `TrafficMonitorClaudeQuota.dll` | `CL 5h:`、`CL 7d:`，以及 Enterprise 账户的 `CL 1mo:` Claude 额度窗口 | 打开插件选项；如未登录，插件会先启动 `claude auth login`，成功后再显示设置。 |
 | `TrafficMonitorGitHubCopilotQuota.dll` | `GC:` GitHub Copilot 额度 | 打开插件选项，点击 `Sign in with GitHub` 登录。 |
+| `TrafficMonitorAntigravityQuota.dll` | `AGY 5h:` 和 `AGY 7d:`，显示 Antigravity 的 Gemini 额度 | 将最新版 Antigravity CLI 安装到默认位置并登录 Google 账号。 |
 
 默认显示剩余额度和紧凑的重置倒计时。插件选项可以切换为已用额度、隐藏重置信息，或把重置信息从倒计时切换为本地重置时间。GitHub Copilot 插件还可以选择是否显示剩余 credits。启用 TrafficMonitor 的资源占用图后，插件会提供已用额度百分比作为图形数值，因此剩余额度很低时柱状图会接近填满。
 
@@ -25,6 +26,8 @@ CX 1mo: 97% 2w 4d
 CX cr: 59438
 CL 1mo: 92% 2w 4d
 GC: 82% 1.2kcr 12d
+AGY 5h: 69% 42m
+AGY 7d: 89% 6d 1h
 ```
 
 ## 安装
@@ -41,7 +44,8 @@ GC: 82% 1.2kcr 12d
    `-- plugins
        |-- TrafficMonitorCodexQuota.dll
        |-- TrafficMonitorClaudeQuota.dll
-       `-- TrafficMonitorGitHubCopilotQuota.dll
+       |-- TrafficMonitorGitHubCopilotQuota.dll
+       `-- TrafficMonitorAntigravityQuota.dll
    ```
 
 4. 重启 TrafficMonitor。
@@ -63,6 +67,8 @@ TrafficMonitor 官方插件文档也采用同样的安装方式：使用与 Traf
    - `ClaudeQuotaWeek`
    - `ClaudeQuotaMonth`
    - `GitHubCopilotQuotaAI`
+   - `AntigravityQuota5h`
+   - `AntigravityQuotaWeek`
 
 可以按需安装任意组合的 DLL。
 
@@ -84,6 +90,8 @@ Claude 额度插件要求安装 Claude Code，并通过 `claude auth login` 完�
 
 GitHub Copilot 额度插件需要在 TrafficMonitor 插件选项中点击 `Sign in with GitHub` 登录。插件会把 OAuth token 作为 TrafficMonitor 专用的本地凭据保存到 Windows 凭据管理器。
 
+Antigravity 额度插件使用默认位置的 [Antigravity CLI](https://antigravity.google/docs/getting-started) 和已登录的 Google 账号。启动 TrafficMonitor 后，在插件选项或任务栏的插件命令菜单点击 **Refresh Gemini quota**。每次手动刷新调用一次 `agy usage --json`，本次运行会保留最近一次成功的查询结果。
+
 各插件的选项都可以控制显示剩余额度还是已用额度、是否显示重置信息，以及已显示的重置信息使用倒计时还是本地时间。
 
 ## 发布包内容
@@ -94,6 +102,7 @@ GitHub Copilot 额度插件需要在 TrafficMonitor 插件选项中点击 `Sign 
 TrafficMonitorCodexQuota.dll
 TrafficMonitorClaudeQuota.dll
 TrafficMonitorGitHubCopilotQuota.dll
+TrafficMonitorAntigravityQuota.dll
 README.md
 README.zh-CN.md
 LICENSE

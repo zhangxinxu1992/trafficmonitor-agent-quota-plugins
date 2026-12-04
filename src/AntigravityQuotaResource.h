@@ -1,0 +1,7 @@
+#pragma once
+
+#define IDD_AGY_OPTIONS 100
+#define IDC_AGY_USED 101
+#define IDC_AGY_SHOW_RESET 102
+#define IDC_AGY_LOCAL_RESET 103
+#define IDC_AGY_REFRESH 104

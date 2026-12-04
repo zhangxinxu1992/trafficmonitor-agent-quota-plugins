@@ -2,10 +2,10 @@
 
 English | [简体中文](README.zh-CN.md)
 
-TrafficMonitor x64 plugins for showing Codex, Claude, and GitHub Copilot quota in the
+TrafficMonitor x64 plugins for showing Codex, Claude, GitHub Copilot, and Antigravity Gemini quota in the
 TrafficMonitor taskbar window.
 
-This is an unofficial project. It is not affiliated with OpenAI, Anthropic, GitHub, or the
+This is an unofficial project. It is not affiliated with OpenAI, Anthropic, GitHub, Google, or the
 TrafficMonitor project.
 
 ## Plugins
@@ -15,6 +15,7 @@ TrafficMonitor project.
 | `TrafficMonitorCodexQuota.dll` | `CX 5h:`、`CX 7d:`、公司账户的 `CX 1mo:` 额度窗口，以及 `CX cr:` 剩余 credit 点数 | Sign in with the Codex CLI first. |
 | `TrafficMonitorClaudeQuota.dll` | `CL 5h:`, `CL 7d:`, and Enterprise `CL 1mo:` Claude quota windows | Open the plugin options; if needed, the plugin starts `claude auth login` before showing settings. |
 | `TrafficMonitorGitHubCopilotQuota.dll` | `GC:` GitHub Copilot quota | Open the plugin options and choose `Sign in with GitHub`. |
+| `TrafficMonitorAntigravityQuota.dll` | `AGY 5h:` and `AGY 7d:` for Antigravity's Gemini model group | Install the current Antigravity CLI in its default location and sign in with Google. |
 
 The default display uses remaining quota and a compact reset countdown. Plugin
 options can switch the percentage to used quota, hide reset information, or
@@ -32,6 +33,8 @@ CX 1mo: 97% 2w 4d
 CX cr: 59438
 CL 1mo: 92% 2w 4d
 GC: 82% 1.2kcr 12d
+AGY 5h: 69% 42m
+AGY 7d: 89% 6d 1h
 ```
 
 ## Install
@@ -50,7 +53,8 @@ Download the latest release from
    `-- plugins
        |-- TrafficMonitorCodexQuota.dll
        |-- TrafficMonitorClaudeQuota.dll
-       `-- TrafficMonitorGitHubCopilotQuota.dll
+       |-- TrafficMonitorGitHubCopilotQuota.dll
+       `-- TrafficMonitorAntigravityQuota.dll
    ```
 
 4. Restart TrafficMonitor.
@@ -79,6 +83,8 @@ After restarting TrafficMonitor:
    - `ClaudeQuotaWeek`
    - `ClaudeQuotaMonth`
    - `GitHubCopilotQuotaAI`
+   - `AntigravityQuota5h`
+   - `AntigravityQuotaWeek`
 
 You can install any combination of the DLLs.
 
@@ -116,6 +122,12 @@ For GitHub Copilot quota, open the TrafficMonitor plugin options dialog and use
 `Sign in with GitHub`. The plugin stores the OAuth token in Windows Credential
 Manager as a TrafficMonitor-scoped local credential.
 
+For Antigravity, install the current [Antigravity CLI](https://antigravity.google/docs/getting-started)
+and sign in with a Google account. Choose **Refresh Gemini quota** in the plugin options
+or the taskbar plugin command menu after starting TrafficMonitor and whenever you want
+fresh values. The plugin runs `agy usage --json` once per refresh and keeps the last
+successful result for the current session.
+
 Each plugin's options dialog controls whether to show remaining quota or used
 quota, whether reset information is shown at all, and whether visible reset
 information is shown as a countdown or a local time.
@@ -128,6 +140,7 @@ Each release ZIP contains:
 TrafficMonitorCodexQuota.dll
 TrafficMonitorClaudeQuota.dll
 TrafficMonitorGitHubCopilotQuota.dll
+TrafficMonitorAntigravityQuota.dll
 README.md
 README.zh-CN.md
 LICENSE

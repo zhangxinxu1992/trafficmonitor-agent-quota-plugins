@@ -1,0 +1,50 @@
+#include <windows.h>
+#include <winver.h>
+#include "AntigravityQuotaResource.h"
+#include "PluginVersionResource.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_MAJOR,TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_MINOR,TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_PATCH,TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_BUILD
+ PRODUCTVERSION TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_MAJOR,TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_MINOR,TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_PATCH,TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_BUILD
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x2L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "zhangxinxu"
+            VALUE "FileDescription", "TrafficMonitor Antigravity Quota Plugin"
+            VALUE "FileVersion", TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_TEXT
+            VALUE "InternalName", "TrafficMonitorAntigravityQuota"
+            VALUE "LegalCopyright", "Copyright (c) 2026 zhangxinxu"
+            VALUE "OriginalFilename", "TrafficMonitorAntigravityQuota.dll"
+            VALUE "ProductName", "TrafficMonitor Quota Plugins"
+            VALUE "ProductVersion", TRAFFICMONITOR_QUOTA_PLUGIN_VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+IDD_AGY_OPTIONS DIALOGEX 0, 0, 235, 101
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Antigravity Gemini Quota"
+FONT 9, "Segoe UI"
+BEGIN
+    AUTOCHECKBOX "Show used quota", IDC_AGY_USED, 12, 10, 206, 12
+    AUTOCHECKBOX "Show reset information", IDC_AGY_SHOW_RESET, 12, 28, 206, 12
+    AUTOCHECKBOX "Show local reset time", IDC_AGY_LOCAL_RESET, 24, 46, 195, 12
+    PUSHBUTTON "Refresh Gemini quota", IDC_AGY_REFRESH, 12, 72, 98, 17
+    DEFPUSHBUTTON "OK", IDOK, 120, 72, 48, 17
+    PUSHBUTTON "Cancel", IDCANCEL, 175, 72, 48, 17
+END

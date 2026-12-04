@@ -25,6 +25,8 @@ $msbuild = 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
 & $msbuild .\TrafficMonitorGitHubCopilotQuota.vcxproj /p:Configuration=Release /p:Platform=x64 /m
 & $msbuild .\GitHubCopilotQuotaTests.vcxproj /p:Configuration=Release /p:Platform=x64 /m
 & $msbuild .\GitHubCopilotPluginSmokeTests.vcxproj /p:Configuration=Release /p:Platform=x64 /m
+& $msbuild .\TrafficMonitorAntigravityQuota.vcxproj /p:Configuration=Release /p:Platform=x64 /m
+& $msbuild .\AntigravityPluginSmokeTests.vcxproj /p:Configuration=Release /p:Platform=x64 /m
 ```
 
 ## Test
@@ -36,6 +38,7 @@ $msbuild = 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
 .\build\x64\Release\ClaudePluginSmokeTests.exe
 .\build\x64\Release\GitHubCopilotQuotaTests.exe
 .\build\x64\Release\GitHubCopilotPluginSmokeTests.exe
+.\build\x64\Release\AntigravityPluginSmokeTests.exe
 ```
 
 Live tests are optional and depend on the local authenticated accounts:
@@ -51,6 +54,8 @@ $env:TRAFFICMONITOR_CLAUDE_QUOTA_RUN_LIVE_TEST = '1'
 
 $env:TRAFFICMONITOR_GITHUB_COPILOT_QUOTA_RUN_LIVE_TEST = '1'
 .\build\x64\Release\GitHubCopilotQuotaTests.exe
+$env:TRAFFICMONITOR_ANTIGRAVITY_QUOTA_RUN_LIVE_TEST = '1'
+.\build\x64\Release\AntigravityPluginSmokeTests.exe
 ```
 
 ## Local Install for Testing
@@ -63,6 +68,7 @@ New-Item -ItemType Directory -Force 'C:\Apps\TrafficMonitor\plugins' | Out-Null
 Copy-Item -Force '.\build\x64\Release\TrafficMonitorCodexQuota.dll' 'C:\Apps\TrafficMonitor\plugins\TrafficMonitorCodexQuota.dll'
 Copy-Item -Force '.\build\x64\Release\TrafficMonitorClaudeQuota.dll' 'C:\Apps\TrafficMonitor\plugins\TrafficMonitorClaudeQuota.dll'
 Copy-Item -Force '.\build\x64\Release\TrafficMonitorGitHubCopilotQuota.dll' 'C:\Apps\TrafficMonitor\plugins\TrafficMonitorGitHubCopilotQuota.dll'
+Copy-Item -Force '.\build\x64\Release\TrafficMonitorAntigravityQuota.dll' 'C:\Apps\TrafficMonitor\plugins\TrafficMonitorAntigravityQuota.dll'
 ```
 
 Restart TrafficMonitor after copying the DLLs. If labels change, remember that
